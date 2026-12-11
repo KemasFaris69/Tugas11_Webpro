@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -9,11 +10,18 @@ import {
   Trash2,
 } from 'lucide-react';
 
+import AiTaskGenerator from './components/AiTaskGenerator';
+
 type Task = {
   id: string;
   title: string;
   description: string | null;
   completed: boolean;
+};
+
+type TaskDraft = {
+  title: string;
+  description: string;
 };
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -30,6 +38,8 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // API Request dan JWT Authentication
+
   async function request(
     path: string,
     options: RequestInit = {},
@@ -43,26 +53,31 @@ export default function App() {
         ...options.headers,
       },
     });
+
     const body = await response.json().catch(() => ({}));
 
     if (response.status === 401 && auth) {
       setToken('');
       setTasks([]);
-      throw Error('Sesi berakhir, silakan login kembali.');
+      throw new Error('Sesi berakhir, silakan login kembali.');
     }
 
     if (!response.ok) {
-      throw Error(
-        response.status === 429
-          ? 'Terlalu banyak percobaan. Coba lagi dalam satu menit.'
-          : Array.isArray(body.message)
-            ? body.message.join(', ')
-            : body.message || `HTTP ${response.status}`,
-      );
+      let errorMessage = body.message || `HTTP ${response.status}`;
+
+      if (response.status === 429) {
+        errorMessage = 'Terlalu banyak percobaan. Coba lagi dalam satu menit.';
+      } else if (Array.isArray(body.message)) {
+        errorMessage = body.message.join(', ');
+      }
+
+      throw new Error(errorMessage);
     }
 
     return body;
   }
+
+  // Load Tasks
 
   async function load(auth = token) {
     try {
@@ -77,6 +92,8 @@ export default function App() {
       void load(token);
     }
   }, [token]);
+
+  // Login dan Register
 
   async function submitAuth(event: React.FormEvent) {
     event.preventDefault();
@@ -94,6 +111,7 @@ export default function App() {
           },
           '',
         );
+
         setMode('login');
         setNotice('Registrasi berhasil. Silakan login.');
       } else {
@@ -105,6 +123,7 @@ export default function App() {
           },
           '',
         );
+
         setToken(result.accessToken);
         setPassword('');
       }
@@ -115,6 +134,8 @@ export default function App() {
     }
   }
 
+  // Create Task Manual
+
   async function add(event: React.FormEvent) {
     event.preventDefault();
     setError('');
@@ -124,6 +145,7 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({ title, description }),
       });
+
       setTitle('');
       setDescription('');
       await load();
@@ -132,32 +154,117 @@ export default function App() {
     }
   }
 
+  // ==================================
+  // AI TASK GENERATOR - TUGAS 13
+  // ==================================
+
+  async function generateAiTask(
+    text: string,
+  ): Promise<TaskDraft> {
+    const result = await request('/ai/generate-task', {
+      method: 'POST',
+      body: JSON.stringify({
+        text: text.trim(),
+      }),
+    });
+
+    if (
+      typeof result.title !== 'string' ||
+      typeof result.description !== 'string'
+    ) {
+      throw Error('Format respons AI tidak valid.');
+    }
+
+    return {
+      title: result.title,
+      description: result.description,
+    };
+  }
+
+  // Human-in-the-loop
+  // Hanya menyimpan setelah pengguna menekan Save Task
+
+  async function saveAiTask(
+    draft: TaskDraft,
+  ): Promise<void> {
+    setError('');
+
+    if (!draft.title.trim()) {
+      throw Error('Judul tugas tidak boleh kosong.');
+    }
+
+    await request('/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+      }),
+    });
+
+    await load();
+  }
+
+  // Update Task Status
+
   async function toggle(task: Task) {
     try {
       await request(`/tasks/${task.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ completed: !task.completed }),
+        body: JSON.stringify({
+          completed: !task.completed,
+        }),
       });
+
       await load();
     } catch (toggleError) {
       setError((toggleError as Error).message);
     }
   }
 
-  async function edit(task: Task) {
-    const value = prompt('Ubah judul tugas:', task.title);
-    if (value === null) return;
+  // Edit Task
 
-    try {
-      await request(`/tasks/${task.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ title: value }),
-      });
-      await load();
-    } catch (editError) {
-      setError((editError as Error).message);
-    }
+ async function edit(task: Task) {
+  setError('');
+
+  const newTitle = window.prompt(
+    'Ubah judul tugas:',
+    task.title,
+  );
+
+  if (newTitle === null) return;
+
+  if (!newTitle.trim() || newTitle.trim().length > 120) {
+    setError('Judul harus berisi 1-120 karakter.');
+    return;
   }
+
+  const newDescription = window.prompt(
+    'Ubah deskripsi tugas:',
+    task.description ?? '',
+  );
+
+  if (newDescription === null) return;
+
+  if (newDescription.length > 1000) {
+    setError('Deskripsi maksimal 1000 karakter.');
+    return;
+  }
+
+  try {
+    await request(`/tasks/${task.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        title: newTitle.trim(),
+        description: newDescription.trim(),
+      }),
+    });
+
+    await load();
+  } catch (editError) {
+    setError((editError as Error).message);
+  }
+}
+  // Delete Task
 
   async function remove(task: Task) {
     if (!confirm('Hapus tugas ini?')) return;
@@ -166,16 +273,24 @@ export default function App() {
       await request(`/tasks/${task.id}`, {
         method: 'DELETE',
       });
+
       await load();
     } catch (removeError) {
       setError((removeError as Error).message);
     }
   }
 
+  // Logout
+
   function logout() {
     setToken('');
     setTasks([]);
     setEmail('');
+    setPassword('');
+    setTitle('');
+    setDescription('');
+    setError('');
+    setNotice('');
   }
 
   function switchMode() {
@@ -191,6 +306,7 @@ export default function App() {
           <ShieldCheck size={26} />
           SecureTask
         </div>
+
         {token && (
           <button className="logout" onClick={logout}>
             <LogOut size={16} />
@@ -202,36 +318,53 @@ export default function App() {
       <main>
         {!token ? (
           <section className="auth card">
-            <div className="eyebrow">JWT AUTH • NESTJS • POSTGRESQL</div>
-            <h1>{mode === 'login' ? 'Selamat datang' : 'Buat akun baru'}</h1>
-            <p className="muted">Kelola tugas pribadi dengan aman.</p>
+            <div className="eyebrow">
+              JWT AUTH • NESTJS • POSTGRESQL
+            </div>
+
+            <h1>
+              {mode === 'login'
+                ? 'Selamat datang'
+                : 'Buat akun baru'}
+            </h1>
+
+            <p className="muted">
+              Kelola tugas pribadi dengan aman.
+            </p>
 
             <form onSubmit={submitAuth}>
               <label>
-                Email
+                Email{' '}
                 <input
                   type="email"
                   required
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) =>
+                    setEmail(event.target.value)
+                  }
                   placeholder="nama@email.com"
                 />
               </label>
 
               <label>
-                Password
+                Password{' '}
                 <input
                   type="password"
                   required
                   minLength={8}
                   maxLength={72}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) =>
+                    setPassword(event.target.value)
+                  }
                   placeholder="Minimal 8 karakter"
                 />
               </label>
 
-              <button className="primary" disabled={busy}>
+              <button
+                className="primary"
+                disabled={busy}
+              >
                 {busy
                   ? 'Memproses...'
                   : mode === 'login'
@@ -241,66 +374,108 @@ export default function App() {
             </form>
 
             <p className="switch">
-              {mode === 'login' ? 'Belum punya akun?' : 'Sudah punya akun?'}{' '}
+              {mode === 'login'
+                ? 'Belum punya akun?'
+                : 'Sudah punya akun?'}{' '}
+
               <button onClick={switchMode}>
-                {mode === 'login' ? 'Registrasi' : 'Login'}
+                {mode === 'login'
+                  ? 'Registrasi'
+                  : 'Login'}
               </button>
             </p>
 
-            {notice && <div className="notice">{notice}</div>}
-            {error && <div className="error">{error}</div>}
+            {notice && (
+              <div className="notice">{notice}</div>
+            )}
+
+            {error && (
+              <div className="error">{error}</div>
+            )}
           </section>
         ) : (
           <section className="dashboard">
             <div className="heading">
               <div>
-                <div className="eyebrow">DASHBOARD</div>
+                <div className="eyebrow">
+                  DASHBOARD
+                </div>
+
                 <h1>Tugas Saya</h1>
+
                 <p className="muted">
-                  {tasks.filter((task) => task.completed).length} dari{' '}
-                  {tasks.length} tugas selesai
+                  {
+                    tasks.filter(
+                      (task) => task.completed,
+                    ).length
+                  }{' '}
+                  dari {tasks.length} tugas selesai
                 </p>
               </div>
             </div>
 
-            <form className="add card" onSubmit={add}>
+            {/* AI TASK GENERATOR - TUGAS 13 */}
+
+            <AiTaskGenerator
+              onGenerate={generateAiTask}
+              onSave={saveAiTask}
+            />
+
+            {/* MANUAL TASK FORM */}
+
+            <form
+              className="add card"
+              onSubmit={add}
+            >
               <label>
-                Judul tugas
+                Judul tugas{' '}
                 <input
                   required
                   maxLength={120}
                   value={title}
-                  onChange={(event) => setTitle(event.target.value)}
+                  onChange={(event) =>
+                    setTitle(event.target.value)
+                  }
                   placeholder="Contoh: Kerjakan tugas PPW"
                 />
               </label>
 
               <label>
-                Deskripsi (opsional)
+                Deskripsi (opsional){' '}
                 <input
                   maxLength={1000}
                   value={description}
-                  onChange={(event) => setDescription(event.target.value)}
+                  onChange={(event) =>
+                    setDescription(event.target.value)
+                  }
                   placeholder="Detail tugas..."
                 />
               </label>
 
-              <button className="primary">
+              <button type="submit" className="primary">
                 <Plus size={18} />
                 Tambah tugas
               </button>
             </form>
 
-            {error && <div className="error">{error}</div>}
+            {error && (
+              <div className="error">{error}</div>
+            )}
+
+            {/* TASK LIST */}
 
             <div className="tasklist">
               {tasks.length === 0 ? (
                 <div className="empty card">
-                  Belum ada tugas. Tambahkan tugas pertamamu!
+                  Belum ada tugas.
+                  Tambahkan tugas pertamamu!
                 </div>
               ) : (
                 tasks.map((task) => (
-                  <div className="task card" key={task.id}>
+                  <div
+                    className="task card"
+                    key={task.id}
+                  >
                     <button
                       className="toggle"
                       onClick={() => toggle(task)}
@@ -314,11 +489,18 @@ export default function App() {
                     </button>
 
                     <div className="tasktext">
-                      <strong className={task.completed ? 'done' : ''}>
+                      <strong
+                        className={
+                          task.completed ? 'done' : ''
+                        }
+                      >
                         {task.title}
                       </strong>
+
                       {task.description && (
-                        <p className="muted">{task.description}</p>
+                        <p className="muted">
+                          {task.description}
+                        </p>
                       )}
                     </div>
 
@@ -329,6 +511,7 @@ export default function App() {
                     >
                       <Pencil size={18} />
                     </button>
+
                     <button
                       className="iconbtn"
                       onClick={() => remove(task)}

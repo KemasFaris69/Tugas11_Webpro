@@ -1,3 +1,4 @@
+
 * {
     box-sizing: border-box;
 }
@@ -12,6 +13,8 @@ body {
 .page {
     min-height: 100vh;
 }
+
+/* Header */
 
 .top {
     height: 76px;
@@ -44,6 +47,8 @@ main {
     border-radius: 16px;
     box-shadow: 0 6px 25px #203b5b08;
 }
+
+/* Authentication */
 
 .auth {
     max-width: 440px;
@@ -82,16 +87,25 @@ label {
     gap: 8px;
 }
 
-input {
+input,
+textarea {
     width: 100%;
     padding: 13px 14px;
     border: 1px solid #d8e1ec;
     border-radius: 9px;
     font: inherit;
     outline: none;
+    background: white;
+    color: #18283c;
 }
 
-input:focus {
+textarea {
+    resize: vertical;
+    line-height: 1.6;
+}
+
+input:focus,
+textarea:focus {
     border-color: #4383d7;
     box-shadow: 0 0 0 3px #4383d720;
 }
@@ -100,6 +114,10 @@ button {
     cursor: pointer;
     font: inherit;
     border: 0;
+}
+
+button:disabled {
+    cursor: not-allowed;
 }
 
 .primary {
@@ -112,9 +130,10 @@ button {
     align-items: center;
     justify-content: center;
     gap: 9px;
+    transition: background 0.2s;
 }
 
-.primary:hover {
+.primary:hover:not(:disabled) {
     background: #124b9f;
 }
 
@@ -135,12 +154,15 @@ button {
     font-weight: 700;
 }
 
+/* Feedback Messages */
+
 .error,
 .notice {
     padding: 12px;
     border-radius: 8px;
     margin-top: 16px;
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
 .error {
@@ -163,6 +185,8 @@ button {
     padding: 10px 13px;
 }
 
+/* Dashboard */
+
 .heading {
     margin-bottom: 24px;
 }
@@ -178,6 +202,8 @@ button {
 .add .primary {
     height: 46px;
 }
+
+/* Task List */
 
 .tasklist {
     margin-top: 22px;
@@ -225,6 +251,142 @@ button {
     color: #7a879b;
 }
 
+/* ==================================
+   AI TASK GENERATOR - TUGAS 13
+================================== */
+
+.ai-generator {
+    padding: 24px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-top: 3px solid #195dc0;
+}
+
+.ai-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1553ad;
+}
+
+.ai-heading h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 750;
+}
+
+.ai-generator .muted {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.ai-generator label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ai-generator textarea {
+    min-height: 100px;
+}
+
+.ai-generator > .primary {
+    align-self: flex-start;
+}
+
+.ai-generator .error,
+.ai-generator .notice {
+    margin-top: 0;
+}
+
+/* ==================================
+   AI DRAFT - HUMAN IN THE LOOP
+================================== */
+
+.ai-draft {
+    padding: 22px;
+    margin-top: 4px;
+    background: #f4f8ff;
+    border: 1px solid #d8e5f7;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ai-draft h3 {
+    margin: 0;
+    color: #1553ad;
+    font-size: 18px;
+    font-weight: 750;
+}
+
+.ai-draft .muted {
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.ai-draft input,
+.ai-draft textarea {
+    background: white;
+}
+
+.ai-draft textarea {
+    min-height: 120px;
+}
+
+.ai-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.ai-actions .primary {
+    background: #168b70;
+}
+
+.ai-actions .primary:hover:not(:disabled) {
+    background: #10745c;
+}
+
+.ai-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 18px;
+    background: white;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font-weight: 650;
+    transition: background 0.2s;
+}
+
+.ai-cancel:hover:not(:disabled) {
+    background: #eef3f9;
+}
+
+.ai-generator button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.ai-generator input:disabled,
+.ai-generator textarea:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+/* ==================================
+   RESPONSIVE DESIGN
+================================== */
+
 @media (max-width: 750px) {
     .add {
         grid-template-columns: 1fr;
@@ -237,5 +399,54 @@ button {
 
     main {
         margin: 30px auto;
+    }
+
+    .ai-generator {
+        padding: 18px;
+    }
+
+    .ai-draft {
+        padding: 16px;
+    }
+
+    .ai-generator > .primary {
+        width: 100%;
+        align-self: stretch;
+    }
+
+    .ai-actions {
+        flex-direction: column;
+    }
+
+    .ai-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .top {
+        height: 65px;
+        padding: 0 16px;
+    }
+
+    .brand {
+        font-size: 19px;
+    }
+
+    main {
+        padding: 0 16px;
+    }
+
+    h1 {
+        font-size: 27px;
+    }
+
+    .task {
+        padding: 14px;
+        gap: 8px;
+    }
+
+    .ai-heading h2 {
+        font-size: 18px;
     }
 }

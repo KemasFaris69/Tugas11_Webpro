@@ -33,9 +33,9 @@ interface AuthenticatedRequest {
 
 class CreateTaskDto {
  @IsString()
- @MinLength(1)
- @MaxLength(120)
- title: string;
+    @MinLength(1)
+    @MaxLength(120)
+    title!: string;
 
  @IsOptional()
  @IsString()
